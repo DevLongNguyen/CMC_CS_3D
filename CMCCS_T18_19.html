@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Mô phỏng 3D Tầng 18 & Tầng 19 - CCS Hanoi (Bản vẽ 214-14)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  body { overflow: hidden; background: #080d16; color: #e2e8f0; }
+  #c { width: 100vw; height: 100vh; display: block; }
+
+  /* UI Panels */
+  .panel {
+    position: absolute;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 10px;
+    padding: 15px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    z-index: 10;
+  }
+  #header-panel {
+    top: 16px; left: 16px; width: 355px;
+  }
+  #header-panel h1 {
+    font-size: 15px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;
+  }
+  #header-panel p {
+    font-size: 12px; color: #94a3b8; line-height: 1.4;
+  }
+  .badge-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .badge {
+    display: inline-block; background: rgba(56, 189, 248, 0.15); color: #38bdf8;
+    font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600;
+  }
+  .badge.green { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+
+  #controls-panel {
+    top: 16px; right: 16px; width: 315px;
+  }
+  .section-title {
+    font-size: 11px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 5px; letter-spacing: 0.4px;
+  }
+
+  /* Floor Switcher */
+  .floor-switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;
+  }
+  .floor-btn {
+    background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.3); color: #cbd5e1;
+    padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700;
+    text-align: center; transition: all 0.2s;
+  }
+  .floor-btn:hover { border-color: #38bdf8; color: #fff; }
+  .floor-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; box-shadow: 0 0 12px rgba(2, 132, 199, 0.5); }
+
+  .btn-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .filter-btn {
+    background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #e2e8f0; padding: 7px 11px; border-radius: 6px; cursor: pointer;
+    font-size: 12px; text-align: left; display: flex; justify-content: space-between; align-items: center;
+    transition: all 0.2s;
+  }
+  .filter-btn:hover { background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; }
+  .filter-btn.active { background: rgba(56, 189, 248, 0.25); border-color: #38bdf8; color: #fff; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 7px;
+  }
+  input[type="checkbox"] { accent-color: #38bdf8; width: 15px; height: 15px; cursor: pointer; }
+
+  .preset-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .preset-btn {
+    background: #1e293b; color: #e2e8f0; border: 1px solid rgba(148,163,184,0.25);
+    padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 11px; font-weight: 600;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { background: #334155; border-color: #38bdf8; color: #fff; }
+
+  #legend-panel {
+    bottom: 16px; left: 16px; width: 355px; font-size: 11px;
+  }
+  .legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; color: #cbd5e1; }
+  .color-box { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  #cam-info-panel {
+    bottom: 16px; right: 16px; width: 315px; display: none;
+  }
+  #cam-info-panel h3 { font-size: 14px; color: #38bdf8; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .info-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; gap: 8px; }
+  .info-val { font-weight: 600; color: #fff; text-align: right; }
+
+  /* 3D Labels */
+  #labels { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  .lab {
+    position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px;
+    transition: opacity 0.15s;
+  }
+  .lab.zone {
+    background: rgba(15, 23, 42, 0.88); color: #f8fafc; border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5); font-size: 10.5px;
+  }
+  .lab.tenant {
+    background: rgba(30, 41, 59, 0.65); color: #94a3b8; border: 1px dashed rgba(148,163,184,0.35);
+    font-size: 10px;
+  }
+  .lab.axis {
+    background: rgba(30, 41, 59, 0.9); color: #94a3b8; border: 1px solid rgba(148,163,184,0.4);
+    border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; padding: 0;
+  }
+  .lab.cam {
+    background: rgba(2, 132, 199, 0.92); color: #fff; border: 1px solid #7dd3fc;
+    font-size: 10px; padding: 2px 6px; border-radius: 3px; pointer-events: auto; cursor: pointer;
+  }
+  .lab.cam:hover { background: #0ea5e9; transform: translate(-50%, -50%) scale(1.12); z-index: 20; }
+
+  #compass {
+    position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.15);
+    padding: 5px 14px; border-radius: 20px; font-size: 11px; color: #94a3b8;
+    pointer-events: none; z-index: 9; white-space: nowrap;
+  }
+  #floor-nav { position: fixed; z-index: 100; top: 12px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); padding: 8px 12px; border: 1px solid rgba(56,189,248,.3); border-radius: 10px; background: rgba(15,23,42,.94); backdrop-filter: blur(12px); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  #floor-nav summary { color: #38bdf8; font-size: 12px; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  #floor-nav summary::-webkit-details-marker { display: none; }
+  #floor-nav summary::after { content: '⌄'; font-size: 17px; }
+  #floor-nav[open] summary { padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  #floor-nav .floor-list { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; max-height: min(55vh, 390px); overflow-y: auto; padding-top: 8px; }
+  #floor-nav .floor-link { color: #cbd5e1; background: rgba(30,41,59,.8); border: 1px solid rgba(148,163,184,.16); border-radius: 5px; padding: 7px 6px; text-decoration: none; font-size: 11px; text-align: center; }
+  #floor-nav .floor-link:hover, #floor-nav .floor-link[aria-current="page"] { color: white; background: rgba(56,189,248,.24); border-color: #38bdf8; }
+  @media (max-width: 600px) { #floor-nav { top: 8px; } #floor-nav .floor-list { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<nav aria-label="Chọn tầng" id="floor-nav"><details><summary>Chọn mặt bằng tầng (Đang xem: Tầng 18–19)</summary><div class="floor-list">
+<a class="floor-link" href="CMCCS_MBTT.html" data-floor="MBTT">Mặt bằng Tổng thể</a>
+
+<a class="floor-link" href="CMCCS_B3.html" data-floor="B3">Tầng hầm B3</a>
+<a class="floor-link" href="CMCCS_B2.html" data-floor="B2">Tầng hầm B2</a>
+<a class="floor-link" href="CMCCS_B1.html" data-floor="B1">Tầng hầm B1</a>
+<a class="floor-link" href="CMCCS_T1.html" data-floor="T1">Tầng 1</a>
+<a class="floor-link" href="CMCCS_T2.html" data-floor="T2">Tầng 2</a>
+<a class="floor-link" href="CMCCS_T3.html" data-floor="T3">Tầng 3</a>
+<a class="floor-link" href="CMCCS_T4.html" data-floor="T4">Tầng 4</a>
+<a class="floor-link" href="CMCCS_T5.html" data-floor="T5">Tầng 5</a>
+<a class="floor-link" href="CMCCS_T6.html" data-floor="T6">Tầng 6</a>
+<a class="floor-link" href="CMCCS_T7.html" data-floor="T7">Tầng 7</a>
+<a class="floor-link" href="CMCCS_T8.html" data-floor="T8">Tầng 8</a>
+<a class="floor-link" href="CMCCS_T9.html" data-floor="T9">Tầng 9</a>
+<a class="floor-link" href="CMCCS_T10_11.html" data-floor="T10_11">Tầng 10–11</a>
+<a class="floor-link" href="CMCCS_T12_13.html" data-floor="T12_13">Tầng 12–13</a>
+<a class="floor-link" href="CMCCS_T14_15.html" data-floor="T14_15">Tầng 14–15</a>
+<a class="floor-link" href="CMCCS_T16_17.html" data-floor="T16_17">Tầng 16–17</a>
+<a class="floor-link" href="CMCCS_T18_19.html" data-floor="T18_19" aria-current="page">Tầng 18–19</a>
+<a class="floor-link" href="CMCCS_T20_21.html" data-floor="T20_21">Tầng 20–21</a>
+<a class="floor-link" href="CMCCS_T22_23.html" data-floor="T22_23">Tầng 22–23</a>
+<a class="floor-link" href="CMCCS_TMai.html" data-floor="TMai">Tầng mái</a>
+</div></details></nav>
+
+
+<canvas id="c"></canvas>
+<div id="labels"></div>
+
+<div id="compass">🧭 BẮC (↑) &nbsp;|&nbsp; Bản vẽ 214-14: Mặt bằng Tầng 18 & 19 (~47.61m × 47.61m) &nbsp;|&nbsp; Tỉ lệ 1:200</div>
+
+<div class="panel" id="header-panel">
+  <h1 id="hdr-title">Mặt Bằng Tầng 18 - CCS Hanoi</h1>
+  <p id="hdr-desc">Chỉ giám sát Sảnh Thang máy (89 m²), Hành lang lõi, 2 Sân vườn (40 m²), Phòng KT & Thang bộ. Không đặt cam trong 12 ô văn phòng thuê.</p>
+  <div class="badge-row">
+    <span class="badge" id="hdr-elev">Cao độ: +73.200 (Sân vườn TB & ĐN, không Void)</span>
+    <span class="badge green" id="hdr-cams">8 AI Cameras Khu vực chung</span>
+  </div>
+</div>
+
+<div class="panel" id="controls-panel">
+  <div class="section-title">Chọn Mặt bằng Tầng (Bản vẽ 214-14)</div>
+  <div class="floor-switch">
+    <button class="floor-btn active" data-floor="F18">🏢 Tầng 18 (+73.200)</button>
+    <button class="floor-btn" data-floor="F19">🌿 Tầng 19 (+77.400)</button>
+  </div>
+
+  <div class="section-title">Lọc Camera Khu vực Chung & Lõi Thang</div>
+  <div class="btn-group">
+    <button class="filter-btn active" data-filter="ALL">
+      <span><span class="dot" style="background:#38bdf8"></span>Tất cả Camera Tầng</span>
+      <span>8</span>
+    </button>
+    <button class="filter-btn" data-filter="LIFT_CORRIDOR">
+      <span><span class="dot" style="background:#10b981"></span>Sảnh Thang máy & Hành lang lõi</span>
+      <span>4</span>
+    </button>
+    <button class="filter-btn" data-filter="GARDEN_COMMON">
+      <span><span class="dot" style="background:#06b6d4"></span>2 Sân vườn góc (40 m²)</span>
+      <span>2</span>
+    </button>
+    <button class="filter-btn" data-filter="STAIR_ELV">
+      <span><span class="dot" style="background:#a855f7"></span>Thang bộ thoát hiểm, P. Rác & KT</span>
+      <span>2</span>
+    </button>
+  </div>
+
+  <div class="section-title">Tùy chọn hiển thị lớp 3D</div>
+  <div class="toggle-row">
+    <span>Mũi tên hướng vào thang</span>
+    <input type="checkbox" id="toggle-arrows" checked>
+  </div>
+  <div class="toggle-row">
+    <span>Vùng quét Camera (FOV)</span>
+    <input type="checkbox" id="toggle-fov" checked>
+  </div>
+  <div class="toggle-row">
+    <span>Nhãn khu vực & Mã Camera</span>
+    <input type="checkbox" id="toggle-labels" checked>
+  </div>
+  <div class="toggle-row">
+    <span>Hệ lưới trục (4-10 / A-G)</span>
+    <input type="checkbox" id="toggle-axes" checked>
+  </div>
+
+  <div class="section-title" style="margin-top: 8px;">Góc nhìn nhanh (Camera Presets)</div>
+  <div class="preset-group">
+    <button class="preset-btn" data-view="OVERVIEW">🌐 Toàn cảnh Tầng</button>
+    <button class="preset-btn" data-view="TOP">📐 Mặt bằng 2D</button>
+    <button class="preset-btn" data-view="CORE">🛗 Lõi Thang & Hành lang</button>
+    <button class="preset-btn" data-view="GARDENS">🌿 2 Sân vườn góc</button>
+  </div>
+</div>
+
+<div class="panel" id="legend-panel">
+  <div class="section-title">Phân định Ranh giới Giám sát (Tầng 18 & 19)</div>
+  <div class="legend-grid">
+    <div class="legend-item"><div class="color-box" style="background:#0284c7"></div>Sảnh Thang máy (89 m²) & Hành lang</div>
+    <div class="legend-item"><div class="color-box" style="background:#10b981"></div>2 Sân vườn góc (40 m² - Đảo chéo)</div>
+    <div class="legend-item"><div class="color-box" style="background:#ef4444"></div>Thang bộ thoát hiểm STE-01/02/03</div>
+    <div class="legend-item"><div class="color-box" style="background:#a855f7"></div>Phòng Kỹ thuật KT, P. Rác & Pantry</div>
+    <div class="legend-item"><div class="color-box" style="background:#334155"></div>12 Ô Văn phòng thuê (Không gắn Cam)</div>
+    <div class="legend-item"><div class="color-box" style="background:#1e293b; border:1px dashed #38bdf8"></div>2 Ô Thông tầng góc (Void - T19)</div>
+    <div class="legend-item"><div class="color-box" style="background:#22d3ee"></div>Mũi tên hướng vào Cabin thang</div>
+    <div class="legend-item"><div class="color-box" style="background:#facc15"></div>Mũi tên hành lang bao lõi thang</div>
+  </div>
+</div>
+
+<div class="panel" id="cam-info-panel">
+  <h3><span id="ci-title">CAM-T18-01</span><span style="font-size:11px; color:#94a3b8; cursor:pointer;" onclick="document.getElementById('cam-info-panel').style.display='none'">✕</span></h3>
+  <div class="info-row"><span>Khu vực:</span><span class="info-val" id="ci-loc">-</span></div>
+  <div class="info-row"><span>Bài toán AI:</span><span class="info-val" id="ci-ai">-</span></div>
+  <div class="info-row"><span>Cao độ lắp:</span><span class="info-val" id="ci-height">-</span></div>
+  <div class="info-row"><span>Góc mở / Tầm xa:</span><span class="info-val" id="ci-fov">-</span></div>
+</div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// 1. KHỞI TẠO SCENE, CAMERA, RENDERER
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080d16);
+scene.fog = new THREE.FogExp2(0x080d16, 0.0025);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+const defaultCamPos = new THREE.Vector3(0, 56, 62);
+camera.position.copy(defaultCamPos);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.minDistance = 8;
+controls.maxDistance = 180;
+controls.update();
+
+// 2. ÁNH SÁNG & SÀN TÒA NHÀ (47.61m × 47.61m THEO BẢN VẼ 214-14)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+dirLight.position.set(40, 90, 50);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+const d = 40;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+const gridHelper = new THREE.GridHelper(120, 40, 0x1e293b, 0x0f172a);
+gridHelper.position.y = -0.05;
+scene.add(gridHelper);
+
+const floorW = 47.6, floorD = 47.6;
+const slabMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(floorW, 0.35, floorD),
+  new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+);
+slabMesh.position.y = 0.175;
+slabMesh.receiveShadow = true;
+scene.add(slabMesh);
+
+const facadeGeo = new THREE.BoxGeometry(floorW, 3.6, floorD);
+const facadeEdges = new THREE.LineSegments(
+  new THREE.EdgesGeometry(facadeGeo),
+  new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 })
+);
+facadeEdges.position.y = 2.15;
+scene.add(facadeEdges);
+
+// 3. HỆ LƯỚI TRỤC KẾT CẤU BẢN VẼ 214-14 (TRỤC 4-10 × TRỤC A-G)
+const labelElements = [];
+const labelsContainer = document.getElementById('labels');
+const axesGroup = new THREE.Group();
+scene.add(axesGroup);
+
+function createLabel(text, type, pos3D, camData = null, targetList = labelElements) {
+  const el = document.createElement('div');
+  el.className = `lab ${type}`;
+  el.textContent = text;
+  if (camData) {
+    el.addEventListener('click', () => showCamInfo(camData));
+  }
+  labelsContainer.appendChild(el);
+  targetList.push({ el, pos3D, type });
+  return el;
+}
+
+const xAxes = [
+  { name: '4',  x: -23.15 },
+  { name: '5',  x: -16.80 },
+  { name: '6',  x: -8.40 },
+  { name: '7',  x: 0.00 },
+  { name: '8',  x: 8.40 },
+  { name: '9',  x: 16.80 },
+  { name: '10', x: 23.15 }
+];
+
+const zAxes = [
+  { name: 'A', z: 23.15 },
+  { name: 'B', z: 16.80 },
+  { name: 'C', z: 8.40 },
+  { name: 'D', z: 0.00 },
+  { name: 'E', z: -8.40 },
+  { name: 'F', z: -16.80 },
+  { name: 'G', z: -23.15 }
+];
+
+const axisLineMat = new THREE.LineDashedMaterial({ color: 0x475569, dashSize: 1.0, gapSize: 0.8, transparent: true, opacity: 0.45 });
+
+xAxes.forEach(ax => {
+  const pts = [new THREE.Vector3(ax.x, 0.38, -25.5), new THREE.Vector3(ax.x, 0.38, 25.5)];
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), axisLineMat);
+  line.computeLineDistances();
+  axesGroup.add(line);
+  createLabel(ax.name, 'axis', new THREE.Vector3(ax.x, 0.5, 27.2));
+});
+
+zAxes.forEach(az => {
+  const pts = [new THREE.Vector3(-25.5, 0.38, az.z), new THREE.Vector3(25.5, 0.38, az.z)];
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), axisLineMat);
+  line.computeLineDistances();
+  axesGroup.add(line);
+  createLabel(az.name, 'axis', new THREE.Vector3(-27.2, 0.5, az.z));
+});
+
+xAxes.forEach(ax => {
+  zAxes.forEach(az => {
+    const col = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 3.6, 0.85),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+    );
+    col.position.set(ax.x, 2.15, az.z);
+    scene.add(col);
+  });
+});
+
+// 4. HÀM TIỆN ÍCH DỰNG KHỐI & MŨI TÊN
+function addBlock(parentGroup, labelList, { name, x, z, w, d, h = 3.2, color, opacity = 0.85, showLabel = true, yBase = 0.35, labelType = 'zone' }) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshStandardMaterial({
+    color, roughness: 0.4, metalness: 0.1, transparent: opacity < 1, opacity
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, yBase + h / 2, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parentGroup.add(mesh);
+
+  const edges = new THREE.EdgesGeometry(geo);
+  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: opacity < 0.5 ? 0.22 : 0.45 }));
+  line.position.copy(mesh.position);
+  parentGroup.add(line);
+
+  if (showLabel && name) {
+    createLabel(name, labelType, new THREE.Vector3(x, yBase + h + 0.6, z), null, labelList);
+  }
+  return mesh;
+}
+
+const arrowsGroup = new THREE.Group();
+scene.add(arrowsGroup);
+
+function createFloorArrow({ x, z, dirX, dirZ, length = 2.6, color = 0x22d3ee, width = 0.65, y = 0.95 }) {
+  const arrowGroup = new THREE.Group();
+  const headLen = Math.min(length * 0.42, 1.1);
+  const shaftLen = Math.max(length - headLen, 0.35);
+  const shaftW = width * 0.45;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-shaftW / 2, 0);
+  shape.lineTo(shaftW / 2, 0);
+  shape.lineTo(shaftW / 2, shaftLen);
+  shape.lineTo(width / 2, shaftLen);
+  shape.lineTo(0, shaftLen + headLen);
+  shape.lineTo(-width / 2, shaftLen);
+  shape.lineTo(-shaftW / 2, shaftLen);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }));
+  arrowGroup.add(mesh);
+  arrowGroup.position.set(x, y, z);
+  arrowGroup.rotation.y = Math.atan2(-dirX, -dirZ);
+  arrowsGroup.add(arrowGroup);
+  return arrowGroup;
+}
+
+// 5. LÕI GIAO THÔNG ĐỨNG & HÀNH LANG CHUNG BAO QUANH LÕI (TRỤC 5-9 / TRỤC C-E)
+const coreGroup = new THREE.Group();
+scene.add(coreGroup);
+
+// Sảnh Thang Máy (89 m² - Trục 7-9 / Trục C-E)
+addBlock(coreGroup, labelElements, { name: 'Sảnh Thang Máy (89 m²)', x: 8.4, z: 0.0, w: 15.6, d: 13.6, h: 0.55, color: 0x0284c7, opacity: 0.58 });
+
+// Hành lang chung bao quanh lõi thang (Hành lang Nam Trục C & Hành lang Bắc Trục E)
+addBlock(coreGroup, labelElements, { name: 'Hành lang chung Nam (Trục C)', x: 0.0, z: 7.4, w: 32.5, d: 2.2, h: 0.55, color: 0x0369a1, opacity: 0.5, showLabel: false });
+addBlock(coreGroup, labelElements, { name: 'Hành lang chung Bắc (Trục E)', x: 0.0, z: -7.4, w: 32.5, d: 2.2, h: 0.55, color: 0x0369a1, opacity: 0.5, showLabel: false });
+
+// 3 Cụm Thang bộ thoát hiểm (STE-01/02 phía Tây & STE-03 phía Đông Bắc)
+addBlock(coreGroup, labelElements, { name: 'Thang bộ STE-01/02', x: -12.6, z: -1.5, w: 7.6, d: 9.8, h: 3.5, color: 0xef4444, opacity: 0.85 });
+addBlock(coreGroup, labelElements, { name: 'Thang bộ STE-03', x: 12.6, z: -4.8, w: 7.6, d: 3.8, h: 3.5, color: 0xef4444, opacity: 0.85 });
+
+// Phòng Rác (Bin Room 6m²), Phòng Kỹ thuật KT & Phòng Soạn Pantry (4m²)
+addBlock(coreGroup, labelElements, { name: 'P. Rác & KT Tây', x: -14.8, z: -4.8, w: 3.4, d: 3.8, h: 3.4, color: 0xa855f7, opacity: 0.88 });
+addBlock(coreGroup, labelElements, { name: 'P. Kỹ thuật & Pantry', x: -5.5, z: -4.8, w: 5.5, d: 3.8, h: 3.4, color: 0xa855f7, opacity: 0.88 });
+addBlock(coreGroup, labelElements, { name: 'KT-1801/1901', x: 2.2, z: 4.8, w: 3.2, d: 3.8, h: 3.4, color: 0xa855f7, opacity: 0.88, showLabel: false });
+
+// Khu Vệ sinh Nam/Nữ (WC_X, WC_Y)
+addBlock(coreGroup, labelElements, { name: 'Khu WC chung', x: -4.2, z: 2.5, w: 6.5, d: 6.8, h: 3.2, color: 0x475569, opacity: 0.8 });
+
+// 8 Cabin Thang máy (4 thang dãy Bắc + 4 thang dãy Nam trong Sảnh Thang 89m²)
+[2.6, 5.4, 8.4, 11.2].forEach(ex => {
+  addBlock(coreGroup, labelElements, { name: '', x: ex, z: -4.8, w: 2.1, d: 2.2, h: 3.2, color: 0x1d4ed8, showLabel: false });
+  addBlock(coreGroup, labelElements, { name: '', x: ex, z: -3.65, w: 1.4, d: 0.15, h: 2.3, color: 0x7dd3fc, showLabel: false });
+  addBlock(coreGroup, labelElements, { name: '', x: ex, z: 4.8, w: 2.1, d: 2.2, h: 3.2, color: 0x1d4ed8, showLabel: false });
+  addBlock(coreGroup, labelElements, { name: '', x: ex, z: 3.65, w: 1.4, d: 0.15, h: 2.3, color: 0x7dd3fc, showLabel: false });
+});
+
+// Mũi tên hướng di chuyển trong Sảnh thang máy, Cabin thang & Hành lang chung
+createFloorArrow({ x: 6.8,  z: 0.0, dirX: -1, dirZ: 0, length: 3.0, color: 0xfacc15, width: 0.8, y: 0.95 });
+createFloorArrow({ x: 10.0, z: 0.0, dirX:  1, dirZ: 0, length: 3.0, color: 0xfacc15, width: 0.8, y: 0.95 });
+[2.6, 5.4, 8.4, 11.2].forEach(ex => {
+  createFloorArrow({ x: ex, z: -2.0, dirX: 0, dirZ: -1, length: 1.5, color: 0x22d3ee, width: 0.55, y: 0.95 });
+  createFloorArrow({ x: ex, z:  2.0, dirX: 0, dirZ:  1, length: 1.5, color: 0x22d3ee, width: 0.55, y: 0.95 });
+});
+createFloorArrow({ x: -2.0, z: 7.4,  dirX: 1, dirZ: 0, length: 3.0, color: 0xfacc15, width: 0.65, y: 0.95 });
+createFloorArrow({ x: -2.0, z: -7.4, dirX: 1, dirZ: 0, length: 3.0, color: 0xfacc15, width: 0.65, y: 0.95 });
+
+// --- CÁC Ô VĂN PHÒNG CHO THUÊ CHUNG BẮC & NAM (KHÔNG GẮN CAM) ---
+addBlock(coreGroup, labelElements, { name: '4 Ô Văn phòng thuê Bắc (126-127 m²/ô - Cam bên thuê)', x: 0.0, z: -15.8, w: 33.6, d: 14.5, h: 2.8, color: 0x334155, opacity: 0.34, labelType: 'tenant' });
+addBlock(coreGroup, labelElements, { name: '4 Ô Văn phòng thuê Nam (124-127 m²/ô - Cam bên thuê)', x: 0.0, z: 15.8, w: 33.6, d: 14.5, h: 2.8, color: 0x334155, opacity: 0.34, labelType: 'tenant' });
+
+// 6. ĐẶC THÙ CÁC CẠNH TÂY / ĐÔNG & 4 GÓC CỦA TẦNG 18 VÀ TẦNG 19
+const f18Group = new THREE.Group();
+const f19Group = new THREE.Group();
+scene.add(f18Group);
+scene.add(f19Group);
+
+const f18Labels = [];
+const f19Labels = [];
+
+function addVoidCorner(parentGroup, labelList, x, z) {
+  const geo = new THREE.BoxGeometry(6.3, 2.4, 6.3);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geo),
+    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+  );
+  edges.position.set(x, 1.55, z);
+  parentGroup.add(edges);
+  createLabel('Thông tầng (Void)', 'tenant', new THREE.Vector3(x, 1.8, z), null, labelList);
+}
+
+// TẦNG 18 (+73.200):
+// Sân vườn ở Tây Bắc (-20, -20) & Đông Nam (+20, +20);
+// Hai góc Đông Bắc & Tây Nam là sàn đặc mở rộng cho VP thuê (không Void)
+addBlock(f18Group, f18Labels, { name: 'Sân vườn Tây Bắc (40 m²)', x: -20.0, z: -20.0, w: 6.3, d: 6.3, h: 0.55, color: 0x10b981, opacity: 0.78 });
+addBlock(f18Group, f18Labels, { name: 'Sân vườn Đông Nam (40 m²)', x: 20.0,  z: 20.0,  w: 6.3, d: 6.3, h: 0.55, color: 0x10b981, opacity: 0.78 });
+addBlock(f18Group, f18Labels, { name: 'VP thuê Tây + Góc TN (1805-1806)', x: -20.0, z: 3.15,  w: 6.3, d: 39.9, h: 2.8, color: 0x334155, opacity: 0.34, labelType: 'tenant' });
+addBlock(f18Group, f18Labels, { name: 'VP thuê Đông + Góc ĐB (1811-1812)', x: 20.0,  z: -3.15, w: 6.3, d: 39.9, h: 2.8, color: 0x334155, opacity: 0.34, labelType: 'tenant' });
+
+// TẦNG 19 (+77.400):
+// Sân vườn đảo sang Đông Bắc (+20, -20) & Tây Nam (-20, +20); 2 ô Thông tầng (Void) ở Tây Bắc & Đông Nam
+addBlock(f19Group, f19Labels, { name: 'Sân vườn Đông Bắc (40 m²)', x: 20.0,  z: -20.0, w: 6.3, d: 6.3, h: 0.55, color: 0x10b981, opacity: 0.78 });
+addBlock(f19Group, f19Labels, { name: 'Sân vườn Tây Nam (40 m²)',  x: -20.0, z: 20.0,  w: 6.3, d: 6.3, h: 0.55, color: 0x10b981, opacity: 0.78 });
+addBlock(f19Group, f19Labels, { name: '2 Ô VP thuê Tây (118-137 m²)', x: -20.0, z: 0.0, w: 6.3, d: 33.6, h: 2.8, color: 0x334155, opacity: 0.34, labelType: 'tenant' });
+addBlock(f19Group, f19Labels, { name: '2 Ô VP thuê Đông (118-137 m²)', x: 20.0,  z: 0.0, w: 6.3, d: 33.6, h: 2.8, color: 0x334155, opacity: 0.34, labelType: 'tenant' });
+addVoidCorner(f19Group, f19Labels, -20.0, -20.0);
+addVoidCorner(f19Group, f19Labels, 20.0, 20.0);
+
+// 7. CẤU HÌNH 8 AI CAMERA CHO TỪNG TẦNG (CHỈ LÕI THANG, HÀNH LANG CHUNG & SÂN VƯỜN)
+const camerasConfig = {
+  F18: [
+    // 2 Cam đối xứng 2 chiều trong Sảnh Thang máy 89m²
+    { id: 'CAM-T18-01 (Hướng Tây)',  loc: 'Đầu Đông Sảnh thang T18 (Trục 9-D)', ai: 'LIFT_CORRIDOR', aiName: 'FaceID dọc Sảnh thang (Đông -> Tây)', x: 15.6, y: 3.2, z: 0.0, yaw: 90,  fov: 88, range: 14.5 },
+    { id: 'CAM-T18-02 (Hướng Đông)', loc: 'Đầu Tây Sảnh thang T18 (Trục 7-D)',  ai: 'LIFT_CORRIDOR', aiName: 'FaceID dọc Sảnh thang (Tây -> Đông)', x: 1.0,  y: 3.2, z: 0.0, yaw: -90, fov: 88, range: 14.5 },
+    // 2 Cam Hành lang chung bao quanh lõi thang (Bắc & Nam)
+    { id: 'CAM-T18-03', loc: 'Hành lang chung Nam (Trục 7-C)', ai: 'LIFT_CORRIDOR', aiName: 'Giám sát hành lang chung & Cửa VP Nam', x: 0.0, y: 3.2, z: 7.4,  yaw: -90, fov: 90, range: 16 },
+    { id: 'CAM-T18-04', loc: 'Hành lang chung Bắc (Trục 7-E)', ai: 'LIFT_CORRIDOR', aiName: 'Giám sát hành lang chung & Cửa VP Bắc', x: 0.0, y: 3.2, z: -7.4, yaw: 90,  fov: 90, range: 16 },
+    // 2 Cam Sân vườn góc Tầng 18 (Tây Bắc & Đông Nam)
+    { id: 'CAM-T18-05', loc: 'Sân vườn góc Tây Bắc 40m² (Trục 4-F)',  ai: 'GARDEN_COMMON', aiName: 'An ninh & Cảnh báo vượt lan can Sân vườn TB', x: -17.2, y: 3.2, z: -17.2, yaw: 45,   fov: 85, range: 8.5 },
+    { id: 'CAM-T18-06', loc: 'Sân vườn góc Đông Nam 40m² (Trục 10-B)', ai: 'GARDEN_COMMON', aiName: 'An ninh & Cảnh báo vượt lan can Sân vườn ĐN', x: 17.2,  y: 3.2, z: 17.2,  yaw: -135, fov: 85, range: 8.5 },
+    // 2 Cam Thang bộ thoát hiểm, Phòng rác & Phòng KT
+    { id: 'CAM-T18-07', loc: 'Hành lang Tây - STE-01/02 & P. Rác (Trục 5-D)', ai: 'STAIR_ELV', aiName: 'Kiểm soát cửa thoát hiểm, P. Rác & KT', x: -16.2, y: 3.2, z: 4.5,  yaw: 0,  fov: 85, range: 12 },
+    { id: 'CAM-T18-08', loc: 'Cửa Thang bộ Đông Bắc STE-03 (Trục 9-E)',       ai: 'STAIR_ELV', aiName: 'Giám sát cửa thoát hiểm STE-03',       x: 15.8,  y: 3.2, z: -7.4, yaw: 45, fov: 85, range: 10 }
+  ],
+  F19: [
+    // 2 Cam đối xứng 2 chiều trong Sảnh Thang máy 89m²
+    { id: 'CAM-T19-01 (Hướng Tây)',  loc: 'Đầu Đông Sảnh thang T19 (Trục 9-D)', ai: 'LIFT_CORRIDOR', aiName: 'FaceID dọc Sảnh thang (Đông -> Tây)', x: 15.6, y: 3.2, z: 0.0, yaw: 90,  fov: 88, range: 14.5 },
+    { id: 'CAM-T19-02 (Hướng Đông)', loc: 'Đầu Tây Sảnh thang T19 (Trục 7-D)',  ai: 'LIFT_CORRIDOR', aiName: 'FaceID dọc Sảnh thang (Tây -> Đông)', x: 1.0,  y: 3.2, z: 0.0, yaw: -90, fov: 88, range: 14.5 },
+    // 2 Cam Hành lang chung bao quanh lõi thang (Bắc & Nam)
+    { id: 'CAM-T19-03', loc: 'Hành lang chung Nam (Trục 7-C)', ai: 'LIFT_CORRIDOR', aiName: 'Giám sát hành lang chung & Cửa VP Nam', x: 0.0, y: 3.2, z: 7.4,  yaw: -90, fov: 90, range: 16 },
+    { id: 'CAM-T19-04', loc: 'Hành lang chung Bắc (Trục 7-E)', ai: 'LIFT_CORRIDOR', aiName: 'Giám sát hành lang chung & Cửa VP Bắc', x: 0.0, y: 3.2, z: -7.4, yaw: 90,  fov: 90, range: 16 },
+    // 2 Cam Sân vườn góc Tầng 19 (Đảo chéo sang Đông Bắc & Tây Nam)
+    { id: 'CAM-T19-05', loc: 'Sân vườn góc Đông Bắc 40m² (Trục 10-F)', ai: 'GARDEN_COMMON', aiName: 'An ninh & Cảnh báo vượt lan can Sân vườn ĐB', x: 17.2,  y: 3.2, z: -17.2, yaw: -45, fov: 85, range: 8.5 },
+    { id: 'CAM-T19-06', loc: 'Sân vườn góc Tây Nam 40m² (Trục 4-B)',   ai: 'GARDEN_COMMON', aiName: 'An ninh & Cảnh báo vượt lan can Sân vườn TN', x: -17.2, y: 3.2, z: 17.2,  yaw: 135, fov: 85, range: 8.5 },
+    // 2 Cam Thang bộ thoát hiểm, Phòng rác & Phòng KT
+    { id: 'CAM-T19-07', loc: 'Hành lang Tây - STE-01/02 & P. Rác (Trục 5-D)', ai: 'STAIR_ELV', aiName: 'Kiểm soát cửa thoát hiểm, P. Rác & KT', x: -16.2, y: 3.2, z: 4.5,  yaw: 0,  fov: 85, range: 12 },
+    { id: 'CAM-T19-08', loc: 'Cửa Thang bộ Đông Bắc STE-03 (Trục 9-E)',       ai: 'STAIR_ELV', aiName: 'Giám sát cửa thoát hiểm STE-03',       x: 15.8,  y: 3.2, z: -7.4, yaw: 45, fov: 85, range: 10 }
+  ]
+};
+
+const aiColors = {
+  LIFT_CORRIDOR: 0x10b981,
+  GARDEN_COMMON: 0x06b6d4,
+  STAIR_ELV:     0xa855f7
+};
+
+let activeFloor = 'F18';
+let camObjects = [];
+let camLabels = [];
+const activeCamGroup = new THREE.Group();
+scene.add(activeCamGroup);
+
+function createFovMesh(fovDeg, range, height, colorHex) {
+  const halfAngle = THREE.MathUtils.degToRad(fovDeg / 2);
+  const segments = 24;
+  const vertices = [0, 0, 0];
+  const indices = [];
+  const dropY = -height + 0.45;
+
+  for (let i = 0; i <= segments; i++) {
+    const theta = -halfAngle + (i / segments) * (halfAngle * 2);
+    vertices.push(Math.sin(theta) * range, dropY, -Math.cos(theta) * range);
+  }
+  for (let i = 1; i <= segments; i++) {
+    indices.push(0, i, i + 1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color: colorHex, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false
+  }));
+
+  const linePts = [
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(vertices[3], vertices[4], vertices[5]),
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(vertices[vertices.length - 3], vertices[vertices.length - 2], vertices[vertices.length - 1])
+  ];
+  mesh.add(new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(linePts),
+    new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 })
+  ));
+  return mesh;
+}
+
+function buildCamerasForFloor(floorKey) {
+  while (activeCamGroup.children.length > 0) {
+    activeCamGroup.remove(activeCamGroup.children[0]);
+  }
+  camLabels.forEach(item => item.el.remove());
+  camObjects = [];
+  camLabels = [];
+
+  const list = camerasConfig[floorKey];
+  const showFov = document.getElementById('toggle-fov').checked;
+  const showLabels = document.getElementById('toggle-labels').checked;
+  const activeFilter = document.querySelector('.filter-btn.active').getAttribute('data-filter');
+
+  list.forEach(cam => {
+    const colorHex = aiColors[cam.ai];
+    const camGroup = new THREE.Group();
+    camGroup.position.set(cam.x, cam.y, cam.z);
+    camGroup.rotation.y = THREE.MathUtils.degToRad(cam.yaw);
+
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.1, cam.y, 8),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+    );
+    pole.position.y = -cam.y / 2;
+    camGroup.add(pole);
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.38, 0.8),
+      new THREE.MeshStandardMaterial({ color: 0xffffff })
+    );
+    camGroup.add(body);
+
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.MeshBasicMaterial({ color: colorHex })
+    );
+    led.position.set(0, 0.32, 0);
+    camGroup.add(led);
+
+    const fovMesh = createFovMesh(cam.fov, cam.range, cam.y, colorHex);
+    fovMesh.visible = showFov;
+    camGroup.add(fovMesh);
+
+    const match = (activeFilter === 'ALL' || cam.ai === activeFilter);
+    camGroup.visible = match;
+    activeCamGroup.add(camGroup);
+
+    const labelEl = createLabel(cam.id, 'cam', new THREE.Vector3(cam.x, cam.y + 1.0, cam.z), cam, camLabels);
+    labelEl.style.display = (match && showLabels) ? 'block' : 'none';
+
+    camObjects.push({ data: cam, group: camGroup, fovMesh, labelEl });
+  });
+}
+
+function switchFloor(floorKey) {
+  activeFloor = floorKey;
+  f18Group.visible = (floorKey === 'F18');
+  f19Group.visible = (floorKey === 'F19');
+
+  const showLabels = document.getElementById('toggle-labels').checked;
+  f18Labels.forEach(l => l.el.style.display = (floorKey === 'F18' && showLabels) ? 'block' : 'none');
+  f19Labels.forEach(l => l.el.style.display = (floorKey === 'F19' && showLabels) ? 'block' : 'none');
+
+  if (floorKey === 'F18') {
+    document.getElementById('hdr-title').textContent = 'Mặt Bằng Tầng 18 - CCS Hanoi';
+    document.getElementById('hdr-elev').textContent = 'Cao độ: +73.200 (Sân vườn TB & ĐN, không Void)';
+  } else {
+    document.getElementById('hdr-title').textContent = 'Mặt Bằng Tầng 19 - CCS Hanoi';
+    document.getElementById('hdr-elev').textContent = 'Cao độ: +77.400 (Sân vườn ĐB & TN, 2 Void)';
+  }
+
+  document.getElementById('cam-info-panel').style.display = 'none';
+  buildCamerasForFloor(floorKey);
+}
+
+// Khởi tạo mặc định Tầng 18
+switchFloor('F18');
+
+// 8. TƯƠNG TÁC GIAO DIỆN & PRESETS
+function showCamInfo(cam) {
+  const panel = document.getElementById('cam-info-panel');
+  panel.style.display = 'block';
+  document.getElementById('ci-title').textContent = cam.id;
+  document.getElementById('ci-loc').textContent = cam.loc;
+  document.getElementById('ci-ai').textContent = cam.aiName;
+  document.getElementById('ci-height').textContent = `${cam.y} m`;
+  document.getElementById('ci-fov').textContent = `${cam.fov}° / ${cam.range} m`;
+}
+
+document.querySelectorAll('.floor-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.floor-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    switchFloor(btn.getAttribute('data-floor'));
+  });
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const filter = btn.getAttribute('data-filter');
+    const showLabels = document.getElementById('toggle-labels').checked;
+
+    camObjects.forEach(item => {
+      const match = (filter === 'ALL' || item.data.ai === filter);
+      item.group.visible = match;
+      item.labelEl.style.display = (match && showLabels) ? 'block' : 'none';
+    });
+  });
+});
+
+document.getElementById('toggle-arrows').addEventListener('change', e => {
+  arrowsGroup.visible = e.target.checked;
+});
+
+document.getElementById('toggle-fov').addEventListener('change', e => {
+  camObjects.forEach(item => { item.fovMesh.visible = e.target.checked; });
+});
+
+document.getElementById('toggle-labels').addEventListener('change', e => {
+  const checked = e.target.checked;
+  const activeFilter = document.querySelector('.filter-btn.active').getAttribute('data-filter');
+
+  labelElements.forEach(l => {
+    if (l.type === 'axis') return;
+    l.el.style.display = checked ? 'block' : 'none';
+  });
+  f18Labels.forEach(l => l.el.style.display = (activeFloor === 'F18' && checked) ? 'block' : 'none');
+  f19Labels.forEach(l => l.el.style.display = (activeFloor === 'F19' && checked) ? 'block' : 'none');
+
+  camObjects.forEach(item => {
+    const match = (activeFilter === 'ALL' || item.data.ai === activeFilter);
+    item.labelEl.style.display = (match && checked) ? 'block' : 'none';
+  });
+});
+
+document.getElementById('toggle-axes').addEventListener('change', e => {
+  axesGroup.visible = e.target.checked;
+  labelElements.forEach(l => {
+    if (l.type === 'axis') l.el.style.display = e.target.checked ? 'flex' : 'none';
+  });
+});
+
+const viewPresets = {
+  OVERVIEW: { pos: new THREE.Vector3(0, 56, 62),   target: new THREE.Vector3(0, 0, 0) },
+  TOP:      { pos: new THREE.Vector3(0, 78, 0.1),  target: new THREE.Vector3(0, 0, 0) },
+  CORE:     { pos: new THREE.Vector3(4, 24, 24),   target: new THREE.Vector3(4, 0, 0) },
+  GARDENS:  { pos: new THREE.Vector3(0, 48, 52),   target: new THREE.Vector3(0, 0, 0) }
+};
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const preset = viewPresets[btn.getAttribute('data-view')];
+    if (preset) {
+      camera.position.copy(preset.pos);
+      controls.target.copy(preset.target);
+      controls.update();
+    }
+  });
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// 9. VÒNG LẶP RENDER
+const tempV = new THREE.Vector3();
+function updateLabelList(list, widthHalf, heightHalf) {
+  list.forEach(item => {
+    if (item.el.style.display === 'none') return;
+    tempV.copy(item.pos3D);
+    tempV.project(camera);
+
+    if (tempV.z > 1) {
+      item.el.style.opacity = '0';
+    } else {
+      item.el.style.opacity = '1';
+      item.el.style.left = `${(tempV.x * widthHalf) + widthHalf}px`;
+      item.el.style.top = `${-(tempV.y * heightHalf) + heightHalf}px`;
+    }
+  });
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+
+  const widthHalf = window.innerWidth / 2;
+  const heightHalf = window.innerHeight / 2;
+
+  updateLabelList(labelElements, widthHalf, heightHalf);
+  if (activeFloor === 'F18') updateLabelList(f18Labels, widthHalf, heightHalf);
+  if (activeFloor === 'F19') updateLabelList(f19Labels, widthHalf, heightHalf);
+  updateLabelList(camLabels, widthHalf, heightHalf);
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
